@@ -100,6 +100,8 @@ class SamlIdpController < ApplicationController
   def encode_authn_failed_response(audience_uri, acs_url)
     response_id = SecureRandom.uuid
     issue_instant = Time.now.utc.iso8601
+    destination = xml_escape(acs_url)
+    issuer = xml_escape(SamlIdpConfig.entity_id(request))
 
     # Build a SAML Response with AuthnFailed status
     response = <<~XML
@@ -108,8 +110,8 @@ class SamlIdpController < ApplicationController
                       ID="_#{response_id}"
                       Version="2.0"
                       IssueInstant="#{issue_instant}"
-                      Destination="#{acs_url}">
-        <saml:Issuer>#{SamlIdpConfig.entity_id(request)}</saml:Issuer>
+                      Destination="#{destination}">
+        <saml:Issuer>#{issuer}</saml:Issuer>
         <samlp:Status>
           <samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Responder">
             <samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:AuthnFailed"/>
@@ -120,5 +122,11 @@ class SamlIdpController < ApplicationController
     XML
 
     Base64.strict_encode64(response)
+  end
+
+  # Request values like the ACS URL are attacker-controlled, so escape them
+  # before they go into an XML attribute or text node.
+  def xml_escape(value)
+    ERB::Util.html_escape(value.to_s)
   end
 end
